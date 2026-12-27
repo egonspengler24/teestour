@@ -1,8 +1,9 @@
 'use strict';
 
 /*
- * Optional audio guide for the 360 tour. It is off until the visitor turns it
- * on, and then plays the commentary for each room as they move into it.
+ * Optional audio guide for the 360 tour. Nothing plays until the visitor
+ * presses play. From then on the commentary follows them from room to room,
+ * until they pause it.
  *
  * index.js sends a "scenechange" event on window whenever the room changes.
  * Which commentary belongs to which room is set in ../js/tour-data.js.
@@ -11,60 +12,38 @@
   var TOUR = window.TOUR;
   var $ = function (id) { return document.getElementById(id); };
 
-  var audio = $('guideAudio');
-  var playButton = $('guidePlay');
+  var audio = $('audio');
+  var playButton = $('play');
   var choices = $('guideChoices');
-  var seek = $('guideSeek');
+  var seek = $('seek');
 
-  var on = false;
-  var sceneStops = [];  // the stops that belong to this room
-  var current = null;   // the stop that is loaded
-  var preferred = null; // a stop asked for by a link from the audio tour
+  var following = false; // play the commentary for each new room?
+  var roomStops = [];    // the stops that belong to this room
+  var current = null;    // the stop that is loaded
   var seeking = false;
 
   window.addEventListener('scenechange', function (event) {
-    sceneStops = (TOUR.sceneStops[event.detail.id] || []).map(TOUR.find);
-    if (event.detail.stop) { preferred = event.detail.stop; }
-    if (on) { enterRoom(); }
-  });
+    roomStops = (TOUR.sceneStops[event.detail.id] || []).map(TOUR.find);
 
-  $('guideOpen').addEventListener('click', function () {
-    on = true;
-    document.body.classList.add('guide-on');
-    enterRoom();
-    playButton.focus();
-  });
-
-  $('guideClose').addEventListener('click', function () {
-    on = false;
-    audio.pause();
-    document.body.classList.remove('guide-on');
-    $('guideOpen').focus();
-  });
-
-  function enterRoom() {
     // Carry on if what is playing covers this room too, such as Rooms 1 and 2.
-    if (current && sceneStops.indexOf(current) !== -1 && !audio.paused) {
-      preferred = null;
+    if (!audio.paused && roomStops.indexOf(current) !== -1) {
       render();
       return;
     }
-    var stop = sceneStops.indexOf(preferred) !== -1 ? preferred : sceneStops[0];
-    preferred = null;
-    if (stop) {
-      load(stop);
-    } else {
-      audio.pause();
-      current = null;
-      render();
-    }
-  }
+
+    var wanted = event.detail.stop;
+    load(roomStops.indexOf(wanted) !== -1 ? wanted : roomStops[0] || null);
+    if (current && following) { play(); }
+  });
 
   function load(stop) {
     current = stop;
-    audio.src = '../audio/' + stop.id + '.mp3';
+    if (stop) {
+      audio.src = '../audio/' + stop.id + '.mp3';
+    } else {
+      audio.pause();
+    }
     render();
-    play();
   }
 
   function play() {
@@ -76,47 +55,58 @@
   }
 
   function showProblem() {
+    choices.replaceChildren();
     $('guideTitle').textContent = 'This commentary didn’t load. Try again.';
   }
 
   function render() {
-    document.body.classList.toggle('guide-silent', !current);
-    $('guideTitle').textContent = current ? current.title : 'No commentary for this room';
-
+    // One clip: show its title. Several: the choices show the titles.
     choices.replaceChildren();
-    if (current && sceneStops.length > 1) {
-      sceneStops.forEach(function (stop) {
+    if (roomStops.length > 1) {
+      $('guideTitle').textContent = '';
+      roomStops.forEach(function (stop) {
         var button = document.createElement('button');
         button.type = 'button';
         button.textContent = stop.title;
         button.setAttribute('aria-pressed', stop === current ? 'true' : 'false');
-        button.addEventListener('click', function () { load(stop); });
+        button.addEventListener('click', function () {
+          load(stop);
+          play();
+        });
         choices.appendChild(button);
       });
+    } else {
+      $('guideTitle').textContent = current ? 'Audio guide: ' + current.title : 'No commentary for this room';
     }
+
+    playButton.disabled = $('back').disabled = seek.disabled = !current;
+    $('audioTourLink').href = '../audio_tour.html' + (current ? '#' + current.id : '');
     updateTime();
+    updatePlayButton();
   }
 
   function updateTime() {
-    if (!current) { return; }
-    var total = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : current.seconds;
-    var now = seeking ? Number(seek.value) : audio.currentTime;
-    seek.max = total;
+    var total = !current ? 0 : isFinite(audio.duration) && audio.duration > 0 ? audio.duration : current.seconds;
+    var now = !current ? 0 : seeking ? Number(seek.value) : audio.currentTime;
+    seek.max = total || 1;
     if (!seeking) { seek.value = now; }
-    seek.style.setProperty('--done', (now / total * 100) + '%');
+    seek.style.setProperty('--done', (total ? now / total * 100 : 0) + '%');
     seek.setAttribute('aria-valuetext', TOUR.time(now) + ' of ' + TOUR.time(total));
-    $('guideTime').textContent = TOUR.time(now) + ' / ' + TOUR.time(total);
+    $('elapsed').textContent = TOUR.time(now);
+    $('total').textContent = TOUR.time(total);
   }
 
   function updatePlayButton() {
     var playing = !audio.paused && !audio.ended;
-    document.body.classList.toggle('guide-playing', playing);
-    playButton.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    document.body.classList.toggle('playing', playing);
+    playButton.setAttribute('aria-label', playing ? 'Pause audio guide' : 'Play audio guide');
   }
 
   playButton.addEventListener('click', function () {
-    if (!current) { return; }
     if (audio.paused) { play(); } else { audio.pause(); }
+  });
+  $('back').addEventListener('click', function () {
+    audio.currentTime = Math.max(0, audio.currentTime - 10);
   });
 
   seek.addEventListener('input', function () { seeking = true; updateTime(); });
@@ -125,13 +115,21 @@
     seeking = false;
     updateTime();
   });
+  // Arrow keys on the slider should not also turn the view.
+  seek.addEventListener('keydown', function (event) { event.stopPropagation(); });
 
-  ['play', 'pause', 'ended'].forEach(function (name) {
+  // Pausing by any route (this button, headphones, the lock screen) stops the
+  // guide following. Reaching the end, or a room with nothing to say, doesn't.
+  audio.addEventListener('play', function () { following = true; });
+  audio.addEventListener('pause', function () {
+    if (current && !audio.ended) { following = false; }
+  });
+
+  ['play', 'pause', 'ended', 'emptied'].forEach(function (name) {
     audio.addEventListener(name, updatePlayButton);
   });
   ['timeupdate', 'loadedmetadata', 'seeked'].forEach(function (name) {
     audio.addEventListener(name, updateTime);
   });
-  audio.addEventListener('playing', function () { if (current) { $('guideTitle').textContent = current.title; } });
   audio.addEventListener('error', function () { if (current) { showProblem(); } });
 })();

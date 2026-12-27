@@ -410,7 +410,7 @@ var APP_DATA = {
     },
     {
       "id": "7-entrance-well",
-      "name": "Entrance Well",
+      "name": "Entrance Lobby",
       "levels": [
         {
           "tileSize": 256,
@@ -639,7 +639,7 @@ var APP_DATA = {
     },
     {
       "id": "12-meeting-room",
-      "name": "Meeting Room",
+      "name": "Counselling Room – Room 8",
       "levels": [
         {
           "tileSize": 256,
@@ -1025,7 +1025,7 @@ var APP_DATA = {
     },
     {
       "id": "20-counselling-room",
-      "name": "Counselling Room",
+      "name": "Counselling Room – Room 4",
       "levels": [
         {
           "tileSize": 256,
@@ -1359,7 +1359,7 @@ var APP_DATA = {
     },
     {
       "id": "26-youth-lounge-",
-      "name": "Youth Lounge ",
+      "name": "Youth Lounge – Room 9",
       "levels": [
         {
           "tileSize": 256,

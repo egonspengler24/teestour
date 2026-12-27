@@ -12,404 +12,310 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified for the St Thomas Centre tour: the controls, room list and hotspots
+ * have been rewritten to match the audio tour.
  */
 'use strict';
 
-(function() {
+(function () {
   var Marzipano = window.Marzipano;
-  var bowser = window.bowser;
   var screenfull = window.screenfull;
   var data = window.APP_DATA;
+  var TOUR = window.TOUR;
+  var $ = function (id) { return document.getElementById(id); };
 
-  // Grab elements from DOM.
-  var panoElement = document.querySelector('#pano');
-  var sceneNameElement = document.querySelector('#titleBar .sceneName');
-  var sceneListElement = document.querySelector('#sceneList');
-  var sceneElements = document.querySelectorAll('#sceneList .scene');
-  var sceneListToggleElement = document.querySelector('#sceneListToggle');
-  var autorotateToggleElement = document.querySelector('#autorotateToggle');
-  var fullscreenToggleElement = document.querySelector('#fullscreenToggle');
+  var ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 16 3.5 14 12 5.5l8.5 8.5-2 2L12 9.5z"/></svg>';
+  var INFO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 5h3v3h-3zM10.5 10h3v9h-3z"/></svg>';
 
-  // Detect desktop or mobile mode.
-  if (window.matchMedia) {
-    var setMode = function() {
-      if (mql.matches) {
-        document.body.classList.remove('desktop');
-        document.body.classList.add('mobile');
-      } else {
-        document.body.classList.remove('mobile');
-        document.body.classList.add('desktop');
-      }
-    };
-    var mql = matchMedia("(max-width: 500px), (max-height: 500px)");
-    setMode();
-    mql.addListener(setMode);
-  } else {
-    document.body.classList.add('desktop');
-  }
+  // Every scene id, in the order of the room list.
+  var order = TOUR.rooms.reduce(function (all, floor) { return all.concat(floor.scenes); }, []);
 
-  // Detect whether we are on a touch device.
-  document.body.classList.add('no-touch');
-  window.addEventListener('touchstart', function() {
-    document.body.classList.remove('no-touch');
-    document.body.classList.add('touch');
+  var current = null;
+
+  // ---- Viewer ----
+
+  var viewer = new Marzipano.Viewer($('pano'), {
+    controls: { mouseViewMode: data.settings.mouseViewMode }
   });
 
-  // Use tooltip fallback mode on IE < 11.
-  if (bowser.msie && parseFloat(bowser.version) < 11) {
-    document.body.classList.add('tooltip-fallback');
+  // Marzipano follows the window's size. The picture also changes size when
+  // the room list opens and closes.
+  if (window.ResizeObserver) {
+    new ResizeObserver(function () { viewer.updateSize(); }).observe($('pano'));
   }
 
-  // Viewer options.
-  var viewerOpts = {
-    controls: {
-      mouseViewMode: data.settings.mouseViewMode
-    }
-  };
-
-  // Initialize viewer.
-  var viewer = new Marzipano.Viewer(panoElement, viewerOpts);
-
-  // Create scenes.
-  var scenes = data.scenes.map(function(data) {
-    var urlPrefix = "tiles";
-    var source = Marzipano.ImageUrlSource.fromString(
-      urlPrefix + "/" + data.id + "/{z}/{f}/{y}/{x}.jpg",
-      { cubeMapPreviewUrl: urlPrefix + "/" + data.id + "/preview.jpg" });
-    var geometry = new Marzipano.CubeGeometry(data.levels);
-
-    var limiter = Marzipano.RectilinearView.limit.traditional(data.faceSize, 100*Math.PI/180, 120*Math.PI/180);
-    var view = new Marzipano.RectilinearView(data.initialViewParameters, limiter);
-
+  var scenes = {};
+  data.scenes.forEach(function (sceneData) {
+    var tiles = 'tiles/' + sceneData.id;
+    var limiter = Marzipano.RectilinearView.limit.traditional(sceneData.faceSize, 100 * Math.PI / 180, 120 * Math.PI / 180);
+    var view = new Marzipano.RectilinearView(sceneData.initialViewParameters, limiter);
     var scene = viewer.createScene({
-      source: source,
-      geometry: geometry,
+      source: Marzipano.ImageUrlSource.fromString(tiles + '/{z}/{f}/{y}/{x}.jpg', { cubeMapPreviewUrl: tiles + '/preview.jpg' }),
+      geometry: new Marzipano.CubeGeometry(sceneData.levels),
       view: view,
       pinFirstLevel: true
     });
-
-    // Create link hotspots.
-    data.linkHotspots.forEach(function(hotspot) {
-      var element = createLinkHotspotElement(hotspot);
-      scene.hotspotContainer().createHotspot(element, { yaw: hotspot.yaw, pitch: hotspot.pitch });
-    });
-
-    // Create info hotspots.
-    data.infoHotspots.forEach(function(hotspot) {
-      var element = createInfoHotspotElement(hotspot);
-      scene.hotspotContainer().createHotspot(element, { yaw: hotspot.yaw, pitch: hotspot.pitch });
-    });
-
-    return {
-      data: data,
-      scene: scene,
-      view: view
-    };
+    scenes[sceneData.id] = { data: sceneData, scene: scene, view: view };
   });
 
-  // Set up autorotate, if enabled.
-  var autorotate = Marzipano.autorotate({
-    yawSpeed: 0.03,
-    targetPitch: 0,
-    targetFov: Math.PI/2
-  });
-  if (data.settings.autorotateEnabled) {
-    autorotateToggleElement.classList.add('enabled');
-  }
-
-  // Set handler for autorotate toggle.
-  autorotateToggleElement.addEventListener('click', toggleAutorotate);
-
-  // Set up fullscreen mode, if supported.
-  if (screenfull.enabled && data.settings.fullscreenButton) {
-    document.body.classList.add('fullscreen-enabled');
-    fullscreenToggleElement.addEventListener('click', function() {
-      screenfull.toggle();
+  // The hotspots need the names of the other scenes, so they come second.
+  data.scenes.forEach(function (sceneData) {
+    var container = scenes[sceneData.id].scene.hotspotContainer();
+    // Where two doors are close together, put every other label above its arrow.
+    var last = null;
+    sceneData.linkHotspots.slice().sort(function (a, b) { return a.yaw - b.yaw; }).forEach(function (hotspot) {
+      var above = Boolean(last && !last.above && hotspot.yaw - last.yaw < 0.4);
+      last = { yaw: hotspot.yaw, above: above };
+      container.createHotspot(linkHotspot(hotspot, above), { yaw: hotspot.yaw, pitch: hotspot.pitch });
     });
-    screenfull.on('change', function() {
-      if (screenfull.isFullscreen) {
-        fullscreenToggleElement.classList.add('enabled');
-      } else {
-        fullscreenToggleElement.classList.remove('enabled');
-      }
-    });
-  } else {
-    document.body.classList.add('fullscreen-disabled');
-  }
-
-  // Set handler for scene list toggle.
-  sceneListToggleElement.addEventListener('click', toggleSceneList);
-
-  // Start with the scene list open on desktop.
-  if (!document.body.classList.contains('mobile')) {
-    showSceneList();
-  }
-
-  // Set handler for scene switch.
-  scenes.forEach(function(scene) {
-    var el = document.querySelector('#sceneList .scene[data-id="' + scene.data.id + '"]');
-    el.addEventListener('click', function() {
-      switchScene(scene);
-      // On mobile, hide scene list after selecting a scene.
-      if (document.body.classList.contains('mobile')) {
-        hideSceneList();
-      }
+    sceneData.infoHotspots.forEach(function (hotspot) {
+      container.createHotspot(infoHotspot(hotspot), { yaw: hotspot.yaw, pitch: hotspot.pitch });
     });
   });
 
-  // DOM elements for view controls.
-  var viewUpElement = document.querySelector('#viewUp');
-  var viewDownElement = document.querySelector('#viewDown');
-  var viewLeftElement = document.querySelector('#viewLeft');
-  var viewRightElement = document.querySelector('#viewRight');
-  var viewInElement = document.querySelector('#viewIn');
-  var viewOutElement = document.querySelector('#viewOut');
+  // ---- Hotspots ----
 
-  // Dynamic parameters for controls.
-  var velocity = 0.7;
-  var friction = 3;
-
-  // Associate view controls with elements.
-  var controls = viewer.controls();
-  controls.registerMethod('upElement',    new Marzipano.ElementPressControlMethod(viewUpElement,     'y', -velocity, friction), true);
-  controls.registerMethod('downElement',  new Marzipano.ElementPressControlMethod(viewDownElement,   'y',  velocity, friction), true);
-  controls.registerMethod('leftElement',  new Marzipano.ElementPressControlMethod(viewLeftElement,   'x', -velocity, friction), true);
-  controls.registerMethod('rightElement', new Marzipano.ElementPressControlMethod(viewRightElement,  'x',  velocity, friction), true);
-  controls.registerMethod('inElement',    new Marzipano.ElementPressControlMethod(viewInElement,  'zoom', -velocity, friction), true);
-  controls.registerMethod('outElement',   new Marzipano.ElementPressControlMethod(viewOutElement, 'zoom',  velocity, friction), true);
-
-  function sanitize(s) {
-    return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;');
+  function hotspotButton(className, icon) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'hotspot ' + className;
+    button.innerHTML = '<span class="hotspot-icon">' + icon + '</span>';
+    // Stop the view from moving when a hotspot is touched.
+    ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'wheel', 'mousewheel'].forEach(function (name) {
+      button.addEventListener(name, function (event) { event.stopPropagation(); }, { passive: true });
+    });
+    return button;
   }
 
-  // The optional stop is an audio tour stop to look at within the scene.
-  function switchScene(scene, stop) {
-    stopAutorotate();
-    scene.view.setParameters(scene.data.initialViewParameters);
-    if (stop && stop.view.yaw !== undefined) {
-      scene.view.setParameters({ yaw: stop.view.yaw, pitch: stop.view.pitch });
-    }
-    scene.scene.switchTo();
-    startAutorotate();
-    updateSceneName(scene);
-    updateSceneList(scene);
-    // Tell the audio guide which room we are in.
-    window.dispatchEvent(new CustomEvent('scenechange', {
-      detail: { id: scene.data.id, stop: stop || null }
-    }));
+  function linkHotspot(hotspot, labelAbove) {
+    var button = hotspotButton('hotspot-link' + (labelAbove ? ' label-above' : ''), ARROW);
+    button.firstChild.firstChild.style.transform = 'rotate(' + hotspot.rotation + 'rad)';
+    var label = document.createElement('span');
+    label.className = 'hotspot-label';
+    label.textContent = scenes[hotspot.target].data.name;
+    button.appendChild(label);
+    button.addEventListener('click', function () { goTo(hotspot.target); });
+    return button;
   }
 
-  function updateSceneName(scene) {
-    sceneNameElement.innerHTML = sanitize(scene.data.name);
+  function infoHotspot(hotspot) {
+    var button = hotspotButton('hotspot-info', INFO);
+    var title = plainText(hotspot.title);
+    button.setAttribute('aria-label', title);
+    button.addEventListener('click', function () {
+      $('infoTitle').textContent = title;
+      $('infoText').textContent = plainText(hotspot.text);
+      $('info').hidden = false;
+    });
+    return button;
   }
 
-  function updateSceneList(scene) {
-    for (var i = 0; i < sceneElements.length; i++) {
-      var el = sceneElements[i];
-      if (el.getAttribute('data-id') === scene.data.id) {
-        el.classList.add('current');
-      } else {
-        el.classList.remove('current');
-      }
-    }
+  // Marzipano's editor saves hotspot text as HTML, with things like &nbsp;
+  function plainText(html) {
+    return new DOMParser().parseFromString(html || '', 'text/html').body.textContent.trim();
   }
 
-  function showSceneList() {
-    sceneListElement.classList.add('enabled');
-    sceneListToggleElement.classList.add('enabled');
-  }
+  $('infoClose').addEventListener('click', function () { $('info').hidden = true; });
 
-  function hideSceneList() {
-    sceneListElement.classList.remove('enabled');
-    sceneListToggleElement.classList.remove('enabled');
-  }
+  // ---- Moving between rooms ----
 
-  function toggleSceneList() {
-    sceneListElement.classList.toggle('enabled');
-    sceneListToggleElement.classList.toggle('enabled');
-  }
+  // The optional stop is an audio tour stop to look at within the room.
+  function goTo(id, stop) {
+    var room = scenes[id];
+    current = id;
 
-  function startAutorotate() {
-    if (!autorotateToggleElement.classList.contains('enabled')) {
-      return;
-    }
-    viewer.startMovement(autorotate);
-    viewer.setIdleMovement(3000, autorotate);
-  }
-
-  function stopAutorotate() {
     viewer.stopMovement();
-    viewer.setIdleMovement(Infinity);
-  }
-
-  function toggleAutorotate() {
-    if (autorotateToggleElement.classList.contains('enabled')) {
-      autorotateToggleElement.classList.remove('enabled');
-      stopAutorotate();
-    } else {
-      autorotateToggleElement.classList.add('enabled');
-      startAutorotate();
+    room.view.setParameters(room.data.initialViewParameters);
+    if (stop && stop.view.yaw !== undefined) {
+      room.view.setParameters({ yaw: stop.view.yaw, pitch: stop.view.pitch });
     }
-  }
+    room.scene.switchTo();
+    updateRotation();
 
-  function createLinkHotspotElement(hotspot) {
+    $('info').hidden = true;
+    $('roomName').textContent = room.data.name;
+    document.title = room.data.name + ' – St Thomas Centre 360° Tour';
+    history.replaceState(null, '', '#room=' + id);
 
-    // Create wrapper element to hold icon and tooltip.
-    var wrapper = document.createElement('div');
-    wrapper.classList.add('hotspot');
-    wrapper.classList.add('link-hotspot');
-
-    // Create image element.
-    var icon = document.createElement('img');
-    icon.src = 'img/link.png';
-    icon.classList.add('link-hotspot-icon');
-
-    // Set rotation transform.
-    var transformProperties = [ '-ms-transform', '-webkit-transform', 'transform' ];
-    for (var i = 0; i < transformProperties.length; i++) {
-      var property = transformProperties[i];
-      icon.style[property] = 'rotate(' + hotspot.rotation + 'rad)';
-    }
-
-    // Add click event handler.
-    wrapper.addEventListener('click', function() {
-      switchScene(findSceneById(hotspot.target));
+    $('rooms').querySelectorAll('.stop').forEach(function (button) {
+      if (button.dataset.id === id) {
+        button.setAttribute('aria-current', 'true');
+        keepInView(button);
+      } else {
+        button.removeAttribute('aria-current');
+      }
     });
 
-    // Prevent touch and scroll events from reaching the parent element.
-    // This prevents the view control logic from interfering with the hotspot.
-    stopTouchAndScrollEventPropagation(wrapper);
+    var index = order.indexOf(id);
+    $('previous').disabled = index === 0;
+    $('next').disabled = index === order.length - 1;
 
-    // Create tooltip element.
-    var tooltip = document.createElement('div');
-    tooltip.classList.add('hotspot-tooltip');
-    tooltip.classList.add('link-hotspot-tooltip');
-    tooltip.innerHTML = findSceneDataById(hotspot.target).name;
-
-    wrapper.appendChild(icon);
-    wrapper.appendChild(tooltip);
-
-    return wrapper;
+    // Tell the audio guide which room we are in.
+    window.dispatchEvent(new CustomEvent('scenechange', { detail: { id: id, stop: stop || null } }));
   }
 
-  function createInfoHotspotElement(hotspot) {
-
-    // Create wrapper element to hold icon and tooltip.
-    var wrapper = document.createElement('div');
-    wrapper.classList.add('hotspot');
-    wrapper.classList.add('info-hotspot');
-
-    // Create hotspot/tooltip header.
-    var header = document.createElement('div');
-    header.classList.add('info-hotspot-header');
-
-    // Create image element.
-    var iconWrapper = document.createElement('div');
-    iconWrapper.classList.add('info-hotspot-icon-wrapper');
-    var icon = document.createElement('img');
-    icon.src = 'img/info.png';
-    icon.classList.add('info-hotspot-icon');
-    iconWrapper.appendChild(icon);
-
-    // Create title element.
-    var titleWrapper = document.createElement('div');
-    titleWrapper.classList.add('info-hotspot-title-wrapper');
-    var title = document.createElement('div');
-    title.classList.add('info-hotspot-title');
-    title.innerHTML = hotspot.title;
-    titleWrapper.appendChild(title);
-
-    // Create close element.
-    var closeWrapper = document.createElement('div');
-    closeWrapper.classList.add('info-hotspot-close-wrapper');
-    var closeIcon = document.createElement('img');
-    closeIcon.src = 'img/close.png';
-    closeIcon.classList.add('info-hotspot-close-icon');
-    closeWrapper.appendChild(closeIcon);
-
-    // Construct header element.
-    header.appendChild(iconWrapper);
-    header.appendChild(titleWrapper);
-    header.appendChild(closeWrapper);
-
-    // Create text element.
-    var text = document.createElement('div');
-    text.classList.add('info-hotspot-text');
-    text.innerHTML = hotspot.text;
-
-    // Place header and text into wrapper element.
-    wrapper.appendChild(header);
-    wrapper.appendChild(text);
-
-    // Create a modal for the hotspot content to appear on mobile mode.
-    var modal = document.createElement('div');
-    modal.innerHTML = wrapper.innerHTML;
-    modal.classList.add('info-hotspot-modal');
-    document.body.appendChild(modal);
-
-    var toggle = function() {
-      wrapper.classList.toggle('visible');
-      modal.classList.toggle('visible');
-    };
-
-    // Show content when hotspot is clicked.
-    wrapper.querySelector('.info-hotspot-header').addEventListener('click', toggle);
-
-    // Hide content when close icon is clicked.
-    modal.querySelector('.info-hotspot-close-wrapper').addEventListener('click', toggle);
-
-    // Prevent touch and scroll events from reaching the parent element.
-    // This prevents the view control logic from interfering with the hotspot.
-    stopTouchAndScrollEventPropagation(wrapper);
-
-    return wrapper;
+  function move(step) {
+    var id = order[order.indexOf(current) + step];
+    if (id) { goTo(id); }
   }
 
-  // Prevent touch and scroll events from reaching the parent element.
-  function stopTouchAndScrollEventPropagation(element, eventList) {
-    var eventList = [ 'touchstart', 'touchmove', 'touchend', 'touchcancel',
-                      'wheel', 'mousewheel' ];
-    for (var i = 0; i < eventList.length; i++) {
-      element.addEventListener(eventList[i], function(event) {
-        event.stopPropagation();
+  $('previous').addEventListener('click', function () { move(-1); });
+  $('next').addEventListener('click', function () { move(1); });
+
+  // ---- Room list ----
+
+  var wide = window.matchMedia('(min-width: 900px)');
+
+  function buildRooms() {
+    TOUR.rooms.forEach(function (floor) {
+      var section = document.createElement('section');
+      var heading = document.createElement('h2');
+      heading.textContent = floor.name;
+      var ol = document.createElement('ol');
+      floor.scenes.forEach(function (id) {
+        var img = document.createElement('img');
+        img.src = '../images/tour/rooms/' + id + '.webp';
+        img.alt = '';
+        img.width = 320;
+        img.height = 200;
+        img.loading = 'lazy';
+
+        var title = document.createElement('span');
+        title.className = 'stop-title';
+        title.textContent = scenes[id].data.name;
+
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'stop';
+        button.dataset.id = id;
+        button.append(img, title);
+        button.addEventListener('click', function () {
+          goTo(id);
+          // On small screens the list covers the picture.
+          if (!wide.matches) {
+            showRooms(false);
+            $('roomsToggle').focus();
+          }
+        });
+
+        var li = document.createElement('li');
+        li.appendChild(button);
+        ol.appendChild(li);
       });
+      section.append(heading, ol);
+      $('rooms').appendChild(section);
+    });
+  }
+
+  function showRooms(show) {
+    $('rooms').hidden = !show;
+    document.body.classList.toggle('rooms-open', show);
+    $('roomsToggle').setAttribute('aria-expanded', show ? 'true' : 'false');
+    $('roomsLabel').textContent = show ? 'Hide rooms' : 'Rooms';
+    if (show) {
+      var button = $('rooms').querySelector('[aria-current]');
+      if (button) { keepInView(button); }
     }
   }
 
-  function findSceneById(id) {
-    for (var i = 0; i < scenes.length; i++) {
-      if (scenes[i].data.id === id) {
-        return scenes[i];
-      }
+  // Scroll the list itself, only as far as needed.
+  function keepInView(button) {
+    var list = $('rooms');
+    var box = list.getBoundingClientRect();
+    var item = button.getBoundingClientRect();
+    if (item.top < box.top + 40) {
+      list.scrollTop -= box.top + 40 - item.top;
+    } else if (item.bottom > box.bottom - 16) {
+      list.scrollTop += item.bottom - box.bottom + 16;
     }
-    return null;
   }
 
-  function findSceneDataById(id) {
-    for (var i = 0; i < data.scenes.length; i++) {
-      if (data.scenes[i].id === id) {
-        return data.scenes[i];
-      }
+  $('roomsToggle').addEventListener('click', function () { showRooms($('rooms').hidden); });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') { return; }
+    if (!$('info').hidden) {
+      $('info').hidden = true;
+    } else if (!wide.matches && !$('rooms').hidden) {
+      showRooms(false);
+      $('roomsToggle').focus();
     }
-    return null;
+  });
+
+  // Open beside the picture on wide screens, tucked away on small ones.
+  var followWidth = function () { showRooms(wide.matches); };
+  if (wide.addEventListener) {
+    wide.addEventListener('change', followWidth);
+  } else {
+    wide.addListener(followWidth); // Safari 13 and earlier
   }
 
-  // Display the initial scene. Links from the audio tour ask for one of its
-  // stops, for example 360/#stop=point6.
-  function switchToLinkedStop() {
-    var match = /^#stop=(\w+)$/.exec(window.location.hash);
-    var stop = match && window.TOUR.find(match[1]);
-    var scene = stop && findSceneById(stop.view.scene);
-    if (scene) {
-      switchScene(scene, stop);
+  // ---- Turning by itself and full screen ----
+
+  var rotating = data.settings.autorotateEnabled;
+  var autorotate = Marzipano.autorotate({ yawSpeed: 0.03, targetPitch: 0, targetFov: Math.PI / 2 });
+
+  function updateRotation() {
+    $('rotateToggle').setAttribute('aria-pressed', rotating ? 'true' : 'false');
+    if (rotating) {
+      viewer.startMovement(autorotate);
+      viewer.setIdleMovement(3000, autorotate);
+    } else {
+      viewer.stopMovement();
+      viewer.setIdleMovement(Infinity);
     }
-    return Boolean(scene);
   }
 
-  window.addEventListener('hashchange', switchToLinkedStop);
+  $('rotateToggle').addEventListener('click', function () {
+    rotating = !rotating;
+    updateRotation();
+  });
 
-  if (!switchToLinkedStop()) {
-    switchScene(scenes[0]);
+  // iPhones have no full screen mode for pages, so the button stays hidden.
+  if (screenfull.enabled && data.settings.fullscreenButton) {
+    $('fullscreenToggle').hidden = false;
+    $('fullscreenToggle').addEventListener('click', function () { screenfull.toggle(); });
+    screenfull.on('change', function () {
+      $('fullscreenToggle').setAttribute('aria-pressed', screenfull.isFullscreen ? 'true' : 'false');
+    });
   }
 
+  // ---- Look around buttons ----
+
+  [
+    ['viewUp', 'y', -0.7], ['viewDown', 'y', 0.7],
+    ['viewLeft', 'x', -0.7], ['viewRight', 'x', 0.7],
+    ['viewIn', 'zoom', -0.7], ['viewOut', 'zoom', 0.7]
+  ].forEach(function (control) {
+    viewer.controls().registerMethod(
+      control[0],
+      new Marzipano.ElementPressControlMethod($(control[0]), control[1], control[2], 3),
+      true
+    );
+  });
+
+  // ---- Start ----
+
+  // Links can ask for a room (#room=4-kitchen) or an audio tour stop
+  // (#stop=point6).
+  function openLink() {
+    var link = /^#(room|stop)=([\w-]+)$/.exec(location.hash);
+    if (!link) { return false; }
+    if (link[1] === 'room') {
+      if (!scenes[link[2]]) { return false; }
+      goTo(link[2]);
+      return true;
+    }
+    var stop = TOUR.find(link[2]);
+    if (!stop) { return false; }
+    goTo(stop.view.scene, stop);
+    return true;
+  }
+
+  window.addEventListener('hashchange', openLink);
+
+  buildRooms();
+  showRooms(wide.matches);
+  if (!openLink()) { goTo(data.scenes[0].id); }
 })();

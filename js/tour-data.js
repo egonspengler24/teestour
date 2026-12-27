@@ -108,6 +108,15 @@ window.TOUR = {
     }
   ],
 
+  // The room list in the 360 tour. Scene names come from 360/data.js and
+  // thumbnails from images/tour/rooms/<scene>.webp.
+  rooms: [
+    { name: 'Ground floor', scenes: ['7-entrance-well', '0-foyer', '3-rear-corridor', '1-exit-to-church', '2-changing-places-toilet', '4-kitchen', '6-room-1', '5-room-2', '8-ground-floor-stairwell'] },
+    { name: 'First floor', scenes: ['23-1st-floor-stairwell', '22-1st-floor-foyer', '21-room-3', '20-counselling-room', '19-room-5', '18-room-6', '17-upstairs-kitchen'] },
+    { name: 'First floor offices', scenes: ['16-office-corridor-centre', '12-meeting-room', '11-office-corridor-right', '10-staff-office', '9-plant-room', '15-office-corridor-left', '13-clergy-office', '14-room-7'] },
+    { name: 'Second floor', scenes: ['24-2nd-floor-stairwell', '25-2nd-floor-connecting-corridor', '26-youth-lounge-'] }
+  ],
+
   // Which commentary belongs to each 360 scene, best match first.
   // Scenes that are not listed have no commentary.
   sceneStops: {
