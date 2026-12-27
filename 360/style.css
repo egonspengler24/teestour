@@ -288,7 +288,7 @@ body.fullscreen-enabled.mobile #autorotateToggle {
 }
 
 .mobile #sceneList .scenes {
-  height: 100%;
+  min-height: 100%;
 }
 
 #sceneList.enabled {
@@ -403,7 +403,7 @@ body.single-scene #sceneList, body.single-scene #sceneListToggle {
               opacity 0.3s;
 }
 
-.mobile .link-hotspot {
+.mobile .link-hotspot-tooltip {
   top: 19px; /* ( 70 - (16 + 2*8) ) / 2 */
 }
 
@@ -828,3 +828,152 @@ body.view-control-buttons .viewControlButton {
 .viewControlButton-6 {
   margin-left: 105px;
 }
+
+/* Audio guide */
+
+#guideOpen, #guide {
+  position: absolute;
+  z-index: 10;
+  color: #fff;
+  background-color: rgb(29,44,57);
+  background-color: rgba(29,44,57,0.92);
+}
+
+#guideOpen, #guide button {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+#guideOpen svg, #guide svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+#guideOpen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  height: 44px;
+  padding: 0 18px 0 14px;
+  border-radius: 22px;
+}
+
+.guide-on #guideOpen { display: none; }
+
+#guide {
+  display: none;
+  grid-template-columns: 48px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 4px 12px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 10px 8px calc(10px + env(safe-area-inset-bottom)) 14px;
+}
+
+.guide-on #guide { display: grid; }
+
+#guide button { color: inherit; background: none; }
+
+#guidePlay, #guideClose {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+#guide #guidePlay {
+  width: 48px;
+  height: 48px;
+  color: #17242f;
+  background-color: #dcd731;
+}
+
+.guide-icon-pause, .guide-playing .guide-icon-play { display: none; }
+.guide-playing .guide-icon-pause { display: block; }
+
+#guideTop {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  line-height: 1.3;
+}
+
+#guideTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#guideTime { flex: none; font-size: 14px; font-variant-numeric: tabular-nums; }
+
+#guideSeek {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+
+#guideSeek::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(#dcd731, #dcd731) 0 / var(--done, 0%) 100% no-repeat #54636f;
+}
+#guideSeek::-moz-range-track { height: 6px; border-radius: 3px; background: #54636f; }
+#guideSeek::-moz-range-progress { height: 6px; border-radius: 3px; background: #dcd731; }
+
+#guideSeek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #fff;
+}
+#guideSeek::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: #fff; }
+
+#guideChoices {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+#guideChoices:empty { display: none; }
+
+#guide #guideChoices button {
+  flex: none;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid #7d8b97;
+  border-radius: 18px;
+  font-size: 14px;
+}
+
+#guide #guideChoices button[aria-pressed="true"] {
+  color: #17242f;
+  border-color: #fff;
+  background-color: #fff;
+}
+
+/* Nothing to play or seek in a room without commentary */
+.guide-silent #guidePlay, .guide-silent #guideSeek, .guide-silent #guideTime { display: none; }
+.guide-silent #guideMain { grid-column: 1 / 3; }
+
+#guideOpen:focus-visible, #guide :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* Let the end of the scene list scroll clear of the audio guide */
+.mobile #sceneList .scenes { padding-bottom: 72px; }
+.guide-on #sceneList .scenes { padding-bottom: 132px; }
+
+/* Lift the view buttons clear of the audio guide */
+.guide-on .viewControlButton { bottom: 124px; }

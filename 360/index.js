@@ -182,13 +182,21 @@
     return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;');
   }
 
-  function switchScene(scene) {
+  // The optional stop is an audio tour stop to look at within the scene.
+  function switchScene(scene, stop) {
     stopAutorotate();
     scene.view.setParameters(scene.data.initialViewParameters);
+    if (stop && stop.view.yaw !== undefined) {
+      scene.view.setParameters({ yaw: stop.view.yaw, pitch: stop.view.pitch });
+    }
     scene.scene.switchTo();
     startAutorotate();
     updateSceneName(scene);
     updateSceneList(scene);
+    // Tell the audio guide which room we are in.
+    window.dispatchEvent(new CustomEvent('scenechange', {
+      detail: { id: scene.data.id, stop: stop || null }
+    }));
   }
 
   function updateSceneName(scene) {
@@ -386,7 +394,22 @@
     return null;
   }
 
-  // Display the initial scene.
-  switchScene(scenes[0]);
+  // Display the initial scene. Links from the audio tour ask for one of its
+  // stops, for example 360/#stop=point6.
+  function switchToLinkedStop() {
+    var match = /^#stop=(\w+)$/.exec(window.location.hash);
+    var stop = match && window.TOUR.find(match[1]);
+    var scene = stop && findSceneById(stop.view.scene);
+    if (scene) {
+      switchScene(scene, stop);
+    }
+    return Boolean(scene);
+  }
+
+  window.addEventListener('hashchange', switchToLinkedStop);
+
+  if (!switchToLinkedStop()) {
+    switchScene(scenes[0]);
+  }
 
 })();

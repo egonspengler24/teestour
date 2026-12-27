@@ -1,247 +1,79 @@
 <!DOCTYPE html>
-<html>
-<title>St Thomas Centre Tour</title>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://www.w3schools.com/w3css/4/w3.css">
-
+<html lang="en-GB">
 <head>
-	     <style>
-         body {
-         display: block;
-         margin: 8px;
-         }
-         audio{
-         max-height: 100%;
-         max-width: 100%;
-         margin: auto;
-         object-fit: contain;
-         }
-      </style>
+<meta charset="UTF-8">
+<title>St Thomas Centre Audio Tour</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Listen to a commentary on each room of the St Thomas Church Centre in Lancaster.">
+<link rel="stylesheet" href="css/tour.css">
 </head>
-
 <body>
 
-<!-- Navbar (sit on top) -->
-<div class="w3-top">
-  <div class="w3-bar w3-white w3-wide w3-padding w3-card">
-    <a href="./tour_index.html" class="w3-bar-item w3-button"><b>St Thomas</b> Centre Tour</a>
-    <!-- Float links to the right. Hide them on small screens -->
-    <div class="w3-right w3-hide-small">
-      <a href="#about" class="w3-bar-item w3-button">About</a>
-    </div>
+<header class="site-header">
+  <div class="wrap">
+    <a class="site-name" href="tour_index.html">St Thomas Centre Tour</a>
+    <nav class="site-nav" aria-label="Tours">
+      <a href="audio_tour.html" aria-current="page">Audio</a>
+      <a href="360/">360°</a>
+    </nav>
   </div>
-</div>
+</header>
 
-<!-- Page content -->
-<div class="w3-content w3-padding" style="max-width:1564px">
+<main class="wrap audio-tour">
 
-  <!-- Project Section -->
-  <div class="w3-container w3-padding-32" id="tour points">
-    <h3 class="w3-border-bottom w3-border-light-grey w3-padding-16">Audio Tour Points</h3>
-  </div>
+  <div class="stage" id="stage">
+    <div class="frame" id="frame"></div>
 
-  <div class="w3-row-padding">
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Externals</div>
-          <a href="./point1.html?point=point1&desc=Externals">
-          <img src="./images/external1.jpg" alt="External View" style="width:100%">
-        </a>
+    <div class="player" role="group" aria-label="Audio player">
+      <div>
+        <div class="player-title" id="player-title"></div>
+        <div class="progress">
+          <span id="elapsed">0:00</span>
+          <input type="range" id="seek" min="0" max="100" value="0" step="0.1" aria-label="Position in the commentary">
+          <span id="total">0:00</span>
+        </div>
       </div>
-    </div>
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Stained Glass Window</div>
-          <a href="./point1.html?point=point2&desc=Stained%20Glass%20Window">
-          <img src="./images/stainedglass.jpg" alt="Tour Point" style="width:100%">
-        </a>
+      <div class="controls">
+        <button type="button" id="previous" aria-label="Previous stop">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM19 5v14L9.5 12z"/></svg>
+        </button>
+        <button type="button" id="back" aria-label="Back 10 seconds">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4V1L7 5.5 12 10V6.5a6.5 6.5 0 1 1-6.5 6.5H3a9 9 0 1 0 9-9z"/><text x="12" y="16" text-anchor="middle" font-size="7.5" font-weight="700">10</text></svg>
+        </button>
+        <button type="button" id="play" aria-label="Play">
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>
+        </button>
+        <button type="button" id="next" aria-label="Next stop">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM5 5v14l9.5-7z"/></svg>
+        </button>
       </div>
-    </div>
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Entrace Lobby</div>
-          <a href="./point1.html?point=point3&desc=Entrace%20Lobby">
-          <img src="./images/lobby.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Foyer</div>
-          <a href="./point1.html?point=point4&desc=Foyer">
-          <img src="./images/foyer.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-  </div>
-  <div class="w3-row-padding">
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Ground Floor Toilets</div>
-        <a href="./point1.html?point=point5&desc=Ground%20Floor%20Toilets">
-          <img src="./images/changingplaces2.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Kitchen</div>
-        <a href="./point1.html?point=point6&desc=Kitchen">
-          <img src="./images/kitchen.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Ground Floor Main Meeting Room</div>
-        <a href="./point1.html?point=point7&desc=Ground%20Floor%20Meeting%20Room">
-          <img src="./images/groundfloormain.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Stairwell</div>
-        <a href="./point1.html?point=point8&desc=Stairwell">
-          <img src="./images/stairwell.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">1st Floor - Room 3</div>
-        <a href="./point1.html?point=point9&desc=1st%20Floor%20-%20-Room%203">
-          <img src="./images/room3.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-        <div class="w3-col l3 m6 w3-margin-bottom">
-    <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Councelling Room - Room 4</div>
-        <a href="./point1.html?point=point10&desc=Councelling%20Room%20-%20Room%204">
-          <img src="./images/councelling.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">First Floor Main Meeting Rooms 5+6</div>
-        <a href="./point1.html?point=point11&desc=First%20Floor%20Main%20Meeting%20Rooms%205+6">
-          <img src="./images/room56.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">First Floor Toilets</div>
-        <a href="./point1.html?point=point12&desc=First%20Floor%20Toilets">
-          <img src="./images/1sttoilet.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-     <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Rear Corridor</div>
-        <a href="./point1.html?point=point13&desc=Rear%20Corridor">
-          <img src="./images/corridoor.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Church Office</div>
-        <a href="./point1.html?point=point14&desc=Church%20Office">
-          <img src="./images/tour1.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Staff Office</div>
-        <a href="./point1.html?point=point15&desc=Staff%20Office">
-          <img src="./images/staffoffice.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Plant Room</div>
-        <a href="./point1.html?point=point16&desc=Plant%20Room">
-          <img src="./images/plantroom.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-  </div>
-  <div class="w3-row-padding">
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Councelling - Room 8</div>
-        <a href="./point1.html?point=point17&desc=Councelling%20-%20Room%208">
-          <img src="./images/room8.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Clergy Office</div>
-        <a href="./point1.html?point=point18&desc=Clergy%20Office">
-          <img src="./images/clergyoffice.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Rear Lounge - Room 7</div>
-        <a href="./point1.html?point=point19&desc=Rear%20Lounge%20-%20Room%207">
-          <img src="./images/room7.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Rear Enterance</div>
-        <a href="./point1.html?point=point20&desc=Rear%20Enterance">
-          <img src="./images/rearent.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-    <div class="w3-col l3 m6 w3-margin-bottom">
-      <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Second Floor</div>
-        <a href="./point1.html?point=point21&desc=Second%20Floor">
-          <img src="./images/meetingroom2.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
-    </div>
-        <div class="w3-col l3 m6 w3-margin-bottom">
-    <div class="w3-display-container">
-        <div class="w3-display-topleft w3-black w3-padding">Second Floor Meeting Room - Room 9</div>
-        <a href="./point1.html?point=point22&desc=Second%20Floor%20Meeting%20Room%20-%20Room%209">
-          <img src="./images/secondfloor.jpg" alt="Tour Point" style="width:100%">
-        </a>
-      </div>
+      <audio id="audio" preload="metadata"></audio>
     </div>
 
+    <div class="stage-info">
+      <div class="dots" id="dots" role="group" aria-label="Pictures"></div>
+      <div>
+        <h1 id="title">Audio tour</h1>
+        <p class="floor" id="floor"></p>
+      </div>
+      <a class="look-around" id="look-around" href="360/">Look around in 360°</a>
+    </div>
+    <p class="problem" id="problem" role="alert" hidden>This commentary didn’t load. Check your connection and try again.</p>
   </div>
 
-  <!-- About Section -->
-  <div class="w3-container w3-padding-32" id="about">
-    <h3 class="w3-border-bottom w3-border-light-grey w3-padding-16">About</h3>
-    <p>Welcome to the St Thomas Church centre audio tour. Here you will find a list of all of the tour points, just click or tap on the one you would like to listen to.
-    Then press the play button when you are ready to hear the audio commentry.
-    To come back to the main index then just use the back button in your browser, or press "St Thomas Centre Tour" at the top of the page.
-    </p>
+  <div class="stops">
+    <label class="auto-next"><input type="checkbox" id="auto-next" checked> Play the next stop automatically</label>
+    <div id="stops"></div>
   </div>
-<!-- End page content -->
-</div>
 
+</main>
 
-<!-- Footer -->
-<footer class="w3-center w3-black w3-padding-16">
-  <p>(c) 2022 <a href="https://www.w3schools.com/w3css/default.asp" title="W3.CSS" target="_blank" class="w3-hover-text-green">St Thomas Church, Lancaster</a></p>
+<footer class="site-footer">
+  <div class="wrap">© St Thomas Church, Lancaster</div>
 </footer>
 
+<script src="js/tour-data.js"></script>
+<script src="js/audio-tour.js"></script>
 </body>
 </html>
-
